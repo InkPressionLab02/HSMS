@@ -1,0 +1,45 @@
+:root {
+    --sidebar-bg: #f6a800;
+    --sidebar-width: 260px;
+    --color-primary: #f6a800;
+    --text-dark: #333;
+}
+
+body {
+    background-color: #f8f9fa;
+    font-family: 'Poppins', sans-serif;
+    font-size: 14px; /* Ukuran standar agar tidak ada yang beda */
+}
+
+/* Sidebar Styling */
+.sidebar {
+    width: var(--sidebar-width);
+    height: 100vh;
+    position: fixed;
+    background-color: var(--color-primary);
+    color: white;
+    z-index: 1000;
+}
+
+.sidebar .nav-link {
+    color: rgba(255, 255, 255, 0.9);
+    padding: 12px 20px;
+    font-size: 0.95rem; /* Ukuran huruf menu */
+    display: flex;
+    align-items: center;
+    text-decoration: none;
+}
+
+.sidebar .nav-link.active {
+    background-color: rgba(0, 0, 0, 0.1);
+    border-left: 4px solid white;
+    font-weight: 600;
+}
+
+.nav-header {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.75rem; /* Ukuran huruf header kecil */
+    font-weight: 700;
+    padding: 20px 20px 5px;
+    text-transform: uppercase;
+}

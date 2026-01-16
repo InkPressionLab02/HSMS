@@ -1,0 +1,124 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+class Dashboard extends CI_Controller
+{
+
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->load->library('session');
+        $this->load->model('M_auth');
+        $this->load->helper('url');
+
+        // PENGAMAN DASHBOARD: Cek Sesi
+        if ($this->session->userdata('logged_in') != TRUE) {
+            $this->session->set_flashdata('error', 'Silahkan login untuk mengakses Dashboard.');
+            redirect(site_url('login'));
+        }
+    }
+
+    public function index()
+    {
+        $id_user = $this->session->userdata('id_user');
+        $data['profil'] = $this->M_auth->get_user_by_id($id_user);
+
+        // Mengambil data statistik dari M_auth
+        $data['stat'] = (object)[
+            'pendapatan' => $this->M_auth->get_total_pendapatan($id_user),
+            'terjual'    => $this->M_auth->get_total_terjual($id_user),
+            'transaksi'  => $this->M_auth->get_total_transaksi($id_user),
+            'growth'     => $this->M_auth->get_growth_persentase($id_user) // Fungsi ini sudah ada di M_auth versi terbaru
+        ];
+
+        $data['top_produk'] = $this->M_auth->get_top_produk($id_user);
+
+        $data['total_owner_terdaftar'] = $this->db->where('role', 'owner')
+            ->from('user') // pastikan nama tabel sesuai, misal 'user' atau 'users'
+            ->count_all_results();
+
+        // --- LOGIKA GRAFIK HARIAN ---
+        $raw_grafik = $this->M_auth->get_grafik_harian($id_user);
+        $jam_grafik = [];
+        $max_val = 1;
+
+        for ($i = 0; $i <= 23; $i++) {
+            $jam_grafik[$i] = 0;
+            foreach ($raw_grafik as $rg) {
+                if ($rg['jam'] == $i) {
+                    $jam_grafik[$i] = (int)$rg['total'];
+                    if ($rg['total'] > $max_val) $max_val = $rg['total'];
+                    break;
+                }
+            }
+        }
+
+        $data['total_hari_ini'] = array_sum($jam_grafik);
+        // Tampilkan grafik dari jam 00 sampai 23
+        $data['grafik'] = $jam_grafik;
+        $data['max_tinggi'] = $max_val;
+
+        $data['title'] = "Dashboard Owner";
+        $this->load->view('layout/header', $data);
+        $this->load->view('layout/sidebar');
+        $this->load->view('dashboard_view', $data);
+        $this->load->view('layout/footer');
+    }
+
+
+
+    public function update_profile()
+    {
+        $id_user = $this->session->userdata('id_user');
+        $this->load->library('upload');
+
+        $user_lama = $this->M_auth->get_user_by_id($id_user);
+
+        $data = [
+            'username'          => $this->input->post('username'),
+            'nama_user'         => $this->input->post('nama_user'),
+            'email_user'        => $this->input->post('email_user'),
+            'nama_toko'         => $this->input->post('nama_toko'),
+            'alamat_toko'       => $this->input->post('alamat_toko'),
+            'deskripsi_toko'    => $this->input->post('deskripsi_toko'),
+            'deskripsi_website' => $this->input->post('deskripsi_website'),
+            'email_toko'        => $this->input->post('email_toko'),
+            'nomor_hp'          => $this->input->post('nomor_hp'),
+        ];
+
+        $password_baru = $this->input->post('password_user');
+        if (!empty($password_baru)) {
+            $data['password_user'] = sha1($password_baru);
+        }
+
+        // Logika Upload Foto Profil
+        if (!empty($_FILES['foto_profil']['name'])) {
+            $config['upload_path']   = './assets/img/profile/'; 
+            $config['allowed_types'] = 'jpg|jpeg|png';
+            $config['max_size']      = 2048;
+            $config['file_name']     = 'user_' . $id_user . '_' . time();
+
+            $this->upload->initialize($config);
+
+            if ($this->upload->do_upload('foto_profil')) {
+                $upload_data = $this->upload->data();
+                $data['foto_profil'] = $upload_data['file_name'];
+
+                // Hapus foto lama jika bukan default
+                if ($user_lama->foto_profil && $user_lama->foto_profil != 'default.jpg') {
+                    @unlink('./assets/img/profile/' . $user_lama->foto_profil);
+                }
+            }
+        }
+
+        $this->db->where('id_user', $id_user);
+        if ($this->db->update('user', $data)) {
+            $this->session->set_flashdata('success', 'Profil berhasil diperbarui!');
+        } else {
+            $this->session->set_flashdata('error', 'Gagal memperbarui data.');
+        }
+
+        redirect('dashboard');
+    }
+}
